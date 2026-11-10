@@ -33,7 +33,12 @@ void	RequestParser::parseRequestLine()
 	if (request.uri.length() > MAX_URI_SIZE)
 		{error(414); return;}
 
-	if (request.method != "GET" && request.method != "POST" 
+	for (size_t i = 0; i < request.method.size(); ++i)
+		if (!std::isupper(static_cast<unsigned char>(request.method[i]))
+				&& request.method[i] != '_' && request.method[i] != '-')
+			{error(400); return;}
+
+	if (request.method != "GET" && request.method != "POST"
 			&& request.method != "DELETE")
 		{error(405); return;}
 

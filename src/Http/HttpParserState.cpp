@@ -68,7 +68,7 @@ bool RequestParser::processHeaders()
 
 bool RequestParser::processContentLength()
 {
-    if (_buff.size() < static_cast<size_t>(_need))
+    if (_buff.size() < _need)
         return false;
 
     _request.body.append(_buff, 0, _need);
@@ -92,7 +92,7 @@ bool RequestParser::processChunkSize()
 
     _need = std::strtoul(_line.c_str(), NULL, 16);
 
-    if (_request.body.size() + _need > MAX_BODY_SIZE || errno == ERANGE)
+    if (errno == ERANGE || _need > MAX_BODY_SIZE - _request.body.size())
         return error(413);
 
     if (_need == 0)
@@ -105,7 +105,7 @@ bool RequestParser::processChunkSize()
 
 bool RequestParser::processChunkData()
 {
-    if (_buff.size() < static_cast<size_t>(_need) + 2)
+    if (_buff.size() < _need + 2)
         return false;
 
     if (_buff.compare(_need, 2, "\r\n") != 0)

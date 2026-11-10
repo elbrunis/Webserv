@@ -13,7 +13,7 @@ int main(int argc, char **argv)
 		std::string path = (argc == 2) ? argv[1] : "config/default.conf";
 		ConfigParser parse;
 		std::vector<ServerConfig> _servers = parse.parse(path);
-		Server server(8080); // de momento hardcodeado, luego vendrá del config
+		Server server(_servers);
 		server.run();
 	}
 	catch (const std::exception& e)

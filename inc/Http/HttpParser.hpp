@@ -9,8 +9,9 @@ class RequestParser
 {
 	public:
 		RequestParser() : _status(0), _state(REQUEST_LINE), _need(0){}; // Pendiente: da error al inicializarlo
-		bool 	feed(const char* data, size_t n);
-		int		statusCode();
+		bool 					feed(const char* data, size_t n);
+		int						statusCode();
+		const HTTPRequest&      getRequest() const {return _request;}
 	private:
 		enum	State {REQUEST_LINE, HEADERS, BODY, ERROR, CHUNK_SIZE, CHUNK_DATA, CHUNK_TRAILER, CONTENT_LENGTH, DONE};
 		bool	nextLine();
@@ -32,7 +33,7 @@ class RequestParser
 		HTTPRequest		_request;
 		int				_status;
 		State			_state;
-		int				_need;
+		size_t			_need;
 };
 
 #endif

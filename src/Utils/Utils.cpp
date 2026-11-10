@@ -18,3 +18,11 @@ std::string	trim(const std::string& s)
 	return s.substr(first, last - first + 1);
 }
 
+
+// C++98 no tiene std::to_string
+std::string	to_string_size(size_t n)
+{
+	std::ostringstream ss;
+	ss << n;
+	return ss.str();
+}

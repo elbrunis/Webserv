@@ -3,20 +3,23 @@
 
 # include "Headers.hpp"
 # include "Client.hpp"
+# include "Config/ConfigStructs.hpp"
 
 class	Server
 {
 	public:
-		Server (int port);
-		void	run(); //En un futuro aqui ira la config
+		Server(const std::vector<ServerConfig>& configs);
+		void	run();
 	private:
-		int							lisent_fd;
-		std::vector<struct pollfd>	fds;
-		std::map<int, Client>		clients;
-		void	accept_new_client();
+		std::map<int, std::vector<ServerConfig> >	listeners;	// fd de escucha -> sus server blocks
+		std::vector<struct pollfd>					fds;
+		std::map<int, Client>						clients;
+		void	accept_new_client(int listenFd);
 		int		read_client(int i);
-		void 	write_client(int i);
-		void	setupSocket(int port);
+		int		write_client(int i);
+		void	close_client(int i);
+		int		setupSocket(int port);
+		bool	isListener(int fd) const;
 
 };
 

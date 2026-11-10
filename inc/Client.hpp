@@ -8,9 +8,10 @@
 
 class	Client
 {
-	private:
 	public:
-		int				fd;// creo q no se utiliza
+		Client() : listenFd(-1), bitesent(0), headersComplete(false) {}
+
+		int				listenFd;	// socket de escucha por el que entró (-1 = sin asignar)
 		std::string 	readbuffer;
 		std::string 	writebuffer;
 		int				bitesent;
