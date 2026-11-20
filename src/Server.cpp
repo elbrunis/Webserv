@@ -2,6 +2,7 @@
 #include "../inc/Server.hpp"
 #include "../inc/Client.hpp"
 #include "../inc/Utils/Utils.hpp"
+#include "../inc/Router/Router.hpp"
 
 Server::Server(const std::vector<ServerConfig>& configs)
 {
@@ -114,6 +115,23 @@ int	Server::read_client(int i)
 	if(c.parser.feed(buf, n) && !c.headersComplete)
 	{
 		int code = (c.parser.statusCode() != 0) ? c.parser.statusCode() : 200;
+		if (c.parser.statusCode() == 0)	// el parser no dio error: hacemos el routing
+		{
+			Route r = route(this->listeners[c.listenFd], c.parser.getRequest());
+
+			// DEBUG fase 4: qué ha elegido el router
+			std::cerr << "[route] server "
+					  << (r.server->serverNames.empty() ? "(default sin nombre)" : r.server->serverNames[0])
+					  << " (puerto " << r.server->port << ")"
+					  << ", location " << (r.location ? r.location->path : "(ninguna)")
+					  << "  <- " << c.parser.getRequest().uri
+					  << "  => status " << r.status << std::endl;
+
+			if (r.status != 0)						// el router decidió el código (404, 405, 301...)
+				code = r.status;
+			if (!r.redirectUrl.empty())				// redirección: el navegador irá a esta URL
+				c.response.setHeader("Location", r.redirectUrl);
+		}
 		c.response.setCode(code);
 		c.response.setHeader("Connection", "close");
 		c.writebuffer = c.response.toStr();
@@ -141,7 +159,6 @@ int	Server::write_client(int i)
 
 void	Server::run()
 {
-
 	while(1)
 	{
 		if (poll(&this->fds[0], this->fds.size(), -1) < 0)
