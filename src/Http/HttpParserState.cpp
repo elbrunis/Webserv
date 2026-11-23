@@ -59,11 +59,26 @@ bool RequestParser::processHeaders()
         return false;
 
     if (_line.empty())
-        startBody();
+        {_headersDone = true; startBody();}
     else
         parseHeader();
 
     return true;
+}
+
+bool RequestParser::isHeadersProces() const
+{
+    return _headersDone;
+}
+
+// 0 (sin límite en la config) o algo mayor que el tope global -> nos quedamos con el tope global:
+// aunque la config no limite, no queremos guardar en memoria un body infinito.
+void RequestParser::setMaxBody(size_t n)
+{
+    if (n == 0 || n > MAX_BODY_SIZE)
+        _maxBody = MAX_BODY_SIZE;
+    else
+        _maxBody = n;
 }
 
 bool RequestParser::processContentLength()
@@ -92,7 +107,10 @@ bool RequestParser::processChunkSize()
 
     _need = std::strtoul(_line.c_str(), NULL, 16);
 
-    if (errno == ERANGE || _need > MAX_BODY_SIZE - _request.body.size())
+    // body.size() > _maxBody puede pasar si el límite se bajó con setMaxBody a mitad del body;
+    // se comprueba antes de la resta para que no dé la vuelta (size_t no tiene negativos)
+    if (errno == ERANGE || _request.body.size() > _maxBody
+            || _need > _maxBody - _request.body.size())
         return error(413);
 
     if (_need == 0)

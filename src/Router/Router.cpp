@@ -63,10 +63,12 @@ bool	isMethodAllowed(const LocationConfig& location, const std::string& method)
 /* ************************************************************************** */
 bool	isBodyTooLarge(const LocationConfig& location, size_t bodySize)
 {
-	(void)location;
-	(void)bodySize;
-	// TODO
-	return (false);
+	// 0 = sin límite (como client_max_body_size 0 en NGINX).
+	// OJO: no usar hasMaxBody aquí; las locations que heredan el límite del server
+	// tienen hasMaxBody = false pero maxBody relleno (applyInheritance).
+	if (location.maxBody == 0)
+		return (false);
+	return (bodySize > location.maxBody);
 }
 
 /* ************************************************************************** */

@@ -3,6 +3,7 @@
 #include "../inc/Client.hpp"
 #include "../inc/Utils/Utils.hpp"
 #include "../inc/Router/Router.hpp"
+#include <cstdlib>
 
 Server::Server(const std::vector<ServerConfig>& configs)
 {
@@ -99,6 +100,15 @@ void	Server::accept_new_client(int listenFd)
 	this->clients[new_sockfd] = Client();
 	this->clients[new_sockfd].listenFd = listenFd;	// por qué socket entró (para el routing)
 }
+void	Server::response_request(Client& c, int code, int i)
+{
+	c.response.setCode(code);
+	c.response.setHeader("Connection", "close");
+	c.writebuffer = c.response.toStr();
+	c.bitesent = 0;
+	c.headersComplete = true;
+	fds[i].events = POLLOUT;	
+}
 
 int	Server::read_client(int i)
 {
@@ -112,33 +122,53 @@ int	Server::read_client(int i)
 
 	Client& c = this->clients[this->fds[i].fd];
 
-	if(c.parser.feed(buf, n) && !c.headersComplete)
+	bool done = c.parser.feed(buf, n);
+
+	// Momento A: cabeceras listas y aún sin rutear -> route() una sola vez, SIN esperar al body
+	if (c.parser.isHeadersProces() && c.parser.statusCode() == 0 && !c.routed)
+	{
+		const HTTPRequest& req = c.parser.getRequest();
+		c.route = route(this->listeners[c.listenFd], req);
+		c.routed = true;
+
+		if (c.route.status == 0)	// ruta válida: ¿el Content-Length anunciado cabe en la location?
+		{
+			std::map<std::string, std::string>::const_iterator cl = req.headers.find("content-length");
+			if (cl != req.headers.end()
+					&& isBodyTooLarge(*c.route.location, std::strtoul(cl->second.c_str(), NULL, 10)))
+				c.route.status = 413;
+			else
+				c.parser.setMaxBody(c.route.location->maxBody);	// para el chunked
+		}
+
+		// DEBUG fase 4: qué ha elegido el router
+		std::cerr << "[route] server "
+				  << (c.route.server->serverNames.empty() ? "(default sin nombre)" : c.route.server->serverNames[0])
+				  << " (puerto " << c.route.server->port << ")"
+				  << ", location " << (c.route.location ? c.route.location->path : "(ninguna)")
+				  << "  <- " << req.method << " " << req.uri
+				  << "  => status " << c.route.status << std::endl;
+
+		if (c.route.status != 0)	// 404/405/301/302/413: respondemos YA, sin leer el body
+		{
+			if (!c.route.redirectUrl.empty())
+				c.response.setHeader("Location", c.route.redirectUrl);
+			response_request(c, c.route.status, i);
+			return (0);
+		}
+	}
+
+	// Momento B: el parser terminó (DONE o ERROR)
+	if (done && !c.headersComplete)
 	{
 		int code = (c.parser.statusCode() != 0) ? c.parser.statusCode() : 200;
-		if (c.parser.statusCode() == 0)	// el parser no dio error: hacemos el routing
-		{
-			Route r = route(this->listeners[c.listenFd], c.parser.getRequest());
-
-			// DEBUG fase 4: qué ha elegido el router
-			std::cerr << "[route] server "
-					  << (r.server->serverNames.empty() ? "(default sin nombre)" : r.server->serverNames[0])
-					  << " (puerto " << r.server->port << ")"
-					  << ", location " << (r.location ? r.location->path : "(ninguna)")
-					  << "  <- " << c.parser.getRequest().uri
-					  << "  => status " << r.status << std::endl;
-
-			if (r.status != 0)						// el router decidió el código (404, 405, 301...)
-				code = r.status;
-			if (!r.redirectUrl.empty())				// redirección: el navegador irá a esta URL
-				c.response.setHeader("Location", r.redirectUrl);
-		}
-		c.response.setCode(code);
-		c.response.setHeader("Connection", "close");
-		c.writebuffer = c.response.toStr();
-		c.bitesent = 0;
-		c.headersComplete = true;
-		fds[i].events = POLLOUT;		
+		// red de seguridad para el chunked: el tamaño real solo se conoce al final
+		if (c.parser.statusCode() == 0 && c.route.location
+				&& isBodyTooLarge(*c.route.location, c.parser.getRequest().body.size()))
+			code = 413;
+		response_request(c, code, i);
 	}
+
 	return (0);
 }
 

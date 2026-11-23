@@ -20,6 +20,7 @@ class	Server
 		void	close_client(int i);
 		int		setupSocket(int port);
 		bool	isListener(int fd) const;
+		void	response_request(Client& c, int code, int i);
 
 };
 
