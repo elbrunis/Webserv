@@ -141,14 +141,6 @@ int	Server::read_client(int i)
 				c.parser.setMaxBody(c.route.location->maxBody);	// para el chunked
 		}
 
-		// DEBUG fase 4: qué ha elegido el router
-		std::cerr << "[route] server "
-				  << (c.route.server->serverNames.empty() ? "(default sin nombre)" : c.route.server->serverNames[0])
-				  << " (puerto " << c.route.server->port << ")"
-				  << ", location " << (c.route.location ? c.route.location->path : "(ninguna)")
-				  << "  <- " << req.method << " " << req.uri
-				  << "  => status " << c.route.status << std::endl;
-
 		if (c.route.status != 0)	// 404/405/301/302/413: respondemos YA, sin leer el body
 		{
 			if (!c.route.redirectUrl.empty())

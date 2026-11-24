@@ -1,8 +1,6 @@
 #include "../../inc/Router/Router.hpp"
 #include "../../inc/Utils/Utils.hpp"
 
-// Los (void)param; y los return de relleno solo están para que compile con -Werror.
-// Bórralos cuando escribas cada función.
 
 /* ************************************************************************** */
 /*  Subpaso 1: elegir el server                                               */
@@ -32,16 +30,10 @@ const ServerConfig&	chooseServer(const std::vector<ServerConfig>& candidates,
 const LocationConfig*	chooseLocation(const std::vector<LocationConfig>& locations, const std::string& uri)
 {
 	const LocationConfig *beast = NULL;
-	size_t has = uri.find("?");
-	std::string path;
 
-	if (has != std::string::npos)
-		path = uri.substr(0, has);
-	else
-		path = uri;
 	for (size_t i = 0; i < locations.size(); i++)
 	{
-		if (path.compare(0, locations[i].path.size(), locations[i].path) != 0)
+		if (uri.compare(0, locations[i].path.size(), locations[i].path) != 0)
 			continue;
 		if (beast == NULL || beast->path.size() < locations[i].path.size())
 			beast = &locations[i];
@@ -70,16 +62,121 @@ bool	isBodyTooLarge(const LocationConfig& location, size_t bodySize)
 		return (false);
 	return (bodySize > location.maxBody);
 }
+static int	hexVal(char c)
+{
+	if (c >= '0' && c <= '9')
+		return (c - '0');
+	if (c >= 'a' && c <= 'f')
+		return (c - 'a' + 10);
+	if (c >= 'A' && c <= 'F')
+		return (c - 'A' + 10);
+	return (-1);
+}
+/* ************************************************************************** */
+/*  Subpaso 6b: decodificar %XX                                               */
+/* ************************************************************************** */
+static bool	urlDecode(const std::string& in, std::string& out)
+{
+	for (size_t i = 0; i < in.size(); i++)
+	{
+		if (in[i] == '%')
+		{
+			if (i + 2 >= in.size())
+				return (false);
+			int	hi = hexVal(in[i + 1]);
+			int	lo = hexVal(in[i + 2]);
+			if (hi < 0 || lo < 0)
+				return (false);
+
+			int	val = hi * 16 + lo;
+			if (val == 0)		// %00: byte nulo -> NGINX da 400. (%2F sí se acepta: NGINX lo convierte en '/')
+				return (false);
+			out.push_back(static_cast<char>(val));
+			i += 2;
+		}
+		else
+			out.push_back(in[i]);
+
+	}
+	return (true);
+}
+static bool resolveSegments(const std::string& path, std::vector<std::string>& stack)
+{
+	std::string seg;
+
+	for (size_t i = 0; i < path.size(); i++)
+	{
+		while (i < path.size() && path[i] == '/')
+			i++;
+		if (i >= path.size())
+			break;
+		while (i < path.size() && path[i] != '/')
+		{
+			seg.push_back(path[i]);
+			i++;
+		}
+		if (seg == ".")
+		{
+			seg.clear();
+			continue;
+		}
+		else if (seg == "..")
+		{
+			if (stack.empty())
+				return (false);
+			stack.pop_back();
+		}
+		else if (!seg.empty())
+			stack.push_back(seg);
+
+		seg.clear();
+	}
+	return (true);
+}
+/* ************************************************************************** */
+/*  Subpaso 6b: normalizar la URI                                             */
+/* ************************************************************************** */
+bool	normalizeUri(const std::string& uri, std::string& out)
+{
+	std::string					path = uri.substr(0, uri.find('?'));	// 1. quitar la query (npos = toda la uri)
+	std::string					decoded;
+	std::vector<std::string>	stack;
+
+	if (!urlDecode(path, decoded))				// 2. %XX -> byte (a OTRO string: in y out no pueden ser el mismo)
+		return (false);
+	if (!resolveSegments(decoded, stack))		// 3. quitar //, ., y resolver ..
+		return (false);
+
+	// 4. reconstruir la ruta desde la pila: cada segmento con su '/' delante
+	out.clear();
+	for (size_t i = 0; i < stack.size(); i++)
+		out += "/" + stack[i];
+	if (out.empty())
+		out = "/";
+	else
+	{
+		// NGINX conserva la barra final: "/a/b/" -> "/a/b/", y también si acaba en "/." o "/.." ("/a/b/.." -> "/a/")
+		size_t n = decoded.size();
+		if (decoded[n - 1] == '/'
+			|| (n >= 2 && decoded.compare(n - 2, 2, "/.") == 0)
+			|| (n >= 3 && decoded.compare(n - 3, 3, "/..") == 0))
+			out += "/";
+	}
+	return (true);
+}
 
 /* ************************************************************************** */
-/*  Subpaso 6: ruta en disco                                                  */
+/*  Subpaso 6a: ruta en disco                                                 */
 /* ************************************************************************** */
-std::string	buildDiskPath(const LocationConfig& location, const std::string& uri)
+std::string	buildDiskPath(const LocationConfig& location, const std::string& path)
 {
-	(void)location;
-	(void)uri;
-	// TODO
-	return ("");
+	std::string	root = location.root;
+
+	// "root /data/" + "/a.png" no puede dar "/data//a.png": quitamos las '/' finales del root
+	// (path ya empieza por '/'). El prefijo de la location NO se quita, como en NGINX.
+	while (!root.empty() && root[root.size() - 1] == '/')
+		root.erase(root.size() - 1);
+	return (root + path);
 }
 
 /* ************************************************************************** */
@@ -95,9 +192,17 @@ Route	route(const std::vector<ServerConfig>& candidates, const HTTPRequest& requ
 		r.server = &chooseServer(candidates, host->second);
 	else
 		r.server = &chooseServer(candidates, "");
-	
-	// 2. location: prefijo más largo
-	r.location = chooseLocation(r.server->locations, request.uri);
+
+	// 6b. normalizar la URI ANTES de elegir location (como NGINX).
+	// Va después del server para que r.server nunca sea NULL (el Server lo imprime).
+	if (!normalizeUri(request.uri, r.path))
+	{
+		r.status = 400;
+		return (r);
+	}
+
+	// 2. location: prefijo más largo (sobre la URI ya normalizada)
+	r.location = chooseLocation(r.server->locations, r.path);
 	if (r.location == NULL)		// ninguna encaja (el server no tiene "location /")
 	{
 		r.status = 404;
@@ -119,6 +224,9 @@ Route	route(const std::vector<ServerConfig>& candidates, const HTTPRequest& requ
 		return (r);
 	}
 
-	// TODO: 5 body -> 6 ruta
+	// (5. el tamaño del body lo comprueba el Server: necesita el Content-Length / el body real)
+
+	// 6a. ruta en disco
+	r.diskPath = buildDiskPath(*r.location, r.path);
 	return (r);
 }

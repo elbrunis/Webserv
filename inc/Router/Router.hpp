@@ -13,7 +13,8 @@ struct Route
 	const LocationConfig*	location;	// location elegida (NULL si ninguna encaja)
 	int						status;		// 0 = seguir; si no, código a devolver (405, 413, 301, 302, 404...)
 	std::string				redirectUrl;// para 301/302: valor de la cabecera Location
-	std::string				diskPath;	// root + URI: ruta real en disco
+	std::string				path;		// URI normalizada, sin query: "/images/../a%20b.png?x=1" -> "/a b.png"
+	std::string				diskPath;	// root + path: ruta real en disco
 
 	Route() : server(NULL), location(NULL), status(0) {}
 };
@@ -24,7 +25,8 @@ const ServerConfig&		chooseServer(const std::vector<ServerConfig>& candidates,
 									const std::string& hostHeader);
 
 // Subpaso 2: location con el prefijo más largo que encaje con la URI.
-// Como NGINX: prefijo de texto puro ("/images" también encaja con "/imagesXYZ"). La query (?...) no cuenta.
+// Como NGINX: prefijo de texto puro ("/images" también encaja con "/imagesXYZ").
+// Recibe la ruta YA normalizada (normalizeUri: sin query, sin %XX, sin "..").
 // Devuelve NULL si ninguna encaja.
 const LocationConfig*	chooseLocation(const std::vector<LocationConfig>& locations, const std::string& uri);
 
@@ -34,8 +36,16 @@ bool					isMethodAllowed(const LocationConfig& location, const std::string& meth
 // Subpaso 5: ¿supera el body el client_max_body_size de la location? (si sí -> 413)
 bool					isBodyTooLarge(const LocationConfig& location, size_t bodySize);
 
-// Subpaso 6: construir la ruta en disco a partir de root + URI (sin la query "?...").
-std::string				buildDiskPath(const LocationConfig& location, const std::string& uri);
+// Subpaso 6b: normaliza la URI como NGINX, ANTES de elegir la location:
+//   quita la query (?...) -> urlDecode -> junta "//" -> quita los "." -> resuelve los ".."
+//   "/images/../a%20b.png?x=1" -> "/a b.png"
+// Devuelve false si un ".." intenta subir por encima de "/" (path traversal) -> 400.
+bool					normalizeUri(const std::string& uri, std::string& out);
+
+// Subpaso 6a: ruta en disco = root de la location + path (YA normalizado, sin query).
+// Como "root" de NGINX: NO quita el prefijo de la location. Sin "//" si root acaba en '/'.
+//   root "/data" + "/images/cat.png" -> "/data/images/cat.png"
+std::string				buildDiskPath(const LocationConfig& location, const std::string& path);
 
 // Junta todos los subpasos en orden y rellena un Route.
 // (El subpaso 4, return/redirección, se aplica aquí dentro con location->redirectCode).

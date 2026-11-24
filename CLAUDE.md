@@ -99,9 +99,20 @@ Hay recursos de prueba en `www/` (index, error_pages 403/404/413/500), `cgi-bin/
 
 ---
 
-## 5. DÓNDE ESTAMOS AHORA → Fase 4, subpaso 5 (`client_max_body_size` → 413)
+## 5. DÓNDE ESTAMOS AHORA → Fase 4, subpaso 6 (normalizar la URI + ruta en disco)
 
-Se le ha explicado el diseño al usuario y **está pendiente que diga si lo escribe él o lo haces tú** (le sugerí que escriba él `isBodyTooLarge` y `setMaxBody` para practicar).
+**Subpaso 5 HECHO y probado** (413 al instante con Content-Length, límite heredado, `0` = sin límite, chunked en varios envíos → 413, 405 sin leer el body). Implementación: `isBodyTooLarge` (0 = sin límite; NO usar `hasMaxBody`), `RequestParser::isHeadersProces()` / `setMaxBody()` / `_maxBody` (con protección contra la vuelta del `size_t` en `processChunkSize`), `Client::route` / `routed`, `Server::response_request()`, y `read_client` con los momentos A y B. Las constantes de `Headers.hpp` se movieron **antes** de los includes del proyecto (había un include circular).
+
+**Subpaso 6: el esqueleto está preparado y el USUARIO escribe la lógica** de tres funciones de `src/Router/Router.cpp` (ahora tienen rellenos provisionales; ya están conectadas en `route()` y `Route::path` existe):
+- `urlDecode(in, out)`: `%XX` → byte; `false` si el `%` está mal formado → 400.
+- `normalizeUri(uri, out)`: quita la query → urlDecode → junta `//` → quita `.` → resuelve `..` con una pila de segmentos; `false` si sube por encima de `/` → 400. Se llama en `route()` **después** de elegir el server (para que `r.server` nunca sea NULL) y **antes** de `chooseLocation`.
+- `buildDiskPath(location, path)`: `root` + path, sin `//`, sin quitar el prefijo de la location.
+
+Lo que hace NGINX (comprobado con root `/srv/www`, location `/images` con root `/data`): `/images/cat.png` → `/data/images/cat.png`; root `/data/` + `/barra/a.png` → `/data/barra/a.png`; se quita `?x=1`; `//` → `/`; `%20` → espacio; `/images/../secret.txt` → `/srv/www/secret.txt` (location `/`); `/../../etc/passwd` → **400**.
+
+---
+
+### Diseño del subpaso 5 (ya implementado, como referencia)
 
 **Qué hace NGINX (comprobado):** responde 413 **en cuanto lee las cabeceras**, si el `Content-Length` supera el límite, sin leer el body. Con los demás errores (404, 405…) también responde sin leer el body. `client_max_body_size 0` = sin límite.
 
@@ -124,8 +135,9 @@ Se le ha explicado el diseño al usuario y **está pendiente que diga si lo escr
 
 **Fase 4 — Routing** *(en curso)*
 - [x] 1 server por Host · [x] 2 location por prefijo · [x] 3 método → 405 · [x] 4 return → 301/302
-- [ ] 5 client_max_body_size → 413 (diseño en §5)
-- [ ] 6 ruta en disco root + URI
+- [x] 5 client_max_body_size → 413
+- [ ] 6b urlDecode + normalizeUri (seguridad: path traversal → 400) — el usuario escribe la lógica
+- [ ] 6a buildDiskPath root + path — el usuario escribe la lógica
 - [ ] quitar o condicionar el `std::cerr` de debug al terminar
 
 **Fase 5 — Respuestas y GET estático**
