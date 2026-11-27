@@ -66,7 +66,8 @@ HTTPRequest     struct: method, uri, version, headers (claves en minúsculas), b
 HTTPResponse    setCode, setHeader (reemplaza), addToBody, toStr() (Content-Length automático)
 ConfigParser    (src/Config/) tokenize + parse + applyInheritance (la location hereda root/index/maxBody;
                 methods por defecto = solo GET) + validate. Funciona: acepta config/corret/* y rechaza config/incorret/*
-Router          (inc/Router/Router.hpp, src/Router/Router.cpp) — FASE 4, a medias (ver §5)
+Router          (inc/Router/Router.hpp, src/Router/Router.cpp) — FASE 4 TERMINADA. route() → Route{server, location, status,
+                redirectUrl, path (URI normalizada), diskPath (root + path)}. No toca ficheros (eso es la fase 5)
 Utils           to_lower, trim, to_string_size
 ```
 
@@ -89,56 +90,37 @@ Hay recursos de prueba en `www/` (index, error_pages 403/404/413/500), `cgi-bin/
 
 **Integración de la config en el Server** (commit `a7a43c1`): `getRequest()`, `Client::listenFd` y su constructor, `Server(configs)`, varios sockets de escucha agrupados por `host:port` (mapa local `opened` en el constructor), `isListener`, `close` antes de cada `throw` en `setupSocket`.
 
-**Fase 4, subpasos 1–4** (SIN COMMIT: `src/Router/`, `inc/Router/`, cambios en `Server.cpp`, `config/default.conf`):
+**Fase 4, subpasos 1–4** (commit `2cbe6c1`):
 1. `chooseServer`: quita el `:puerto` del Host, compara con `to_lower` contra `serverNames`; si nada coincide → `candidates[0]`. ✅ probado
 2. `chooseLocation(locations, uri)`: quita la `?query` y elige el **prefijo de texto puro** más largo (como NGINX: `/images` también encaja con `/imagesXYZ`). Si no encaja ninguna → `NULL`. ✅ probado, idéntico a NGINX
 3. `isMethodAllowed` → `methods.count()`. En `route()`: si `location == NULL` → 404; si el método no está permitido → **405**, y esto se comprueba **antes** que el return (NGINX hace lo mismo). ✅
 4. Si `redirectCode != 0` → `status` = ese código y `redirectUrl`; `read_client` añade la cabecera `Location`. ✅ probado (301/302)
 
-`read_client` tiene un `std::cerr << "[route] ..."` de DEBUG que imprime server, location, URI y status (temporal, para la fase 4).
+La traza de debug `[route] ...` (`std::cerr`) se **quitó** al terminar la fase 4. Si hace falta, ponerla detrás de una variable de entorno (`WEBSERV_DEBUG`), no fija.
 
 ---
 
-## 5. DÓNDE ESTAMOS AHORA → Fase 4, subpaso 6 (normalizar la URI + ruta en disco)
+## 5. DÓNDE ESTAMOS AHORA → Fase 5, subpaso 1 (GET estático: `Content-Type` por extensión)
 
-**Subpaso 5 HECHO y probado** (413 al instante con Content-Length, límite heredado, `0` = sin límite, chunked en varios envíos → 413, 405 sin leer el body). Implementación: `isBodyTooLarge` (0 = sin límite; NO usar `hasMaxBody`), `RequestParser::isHeadersProces()` / `setMaxBody()` / `_maxBody` (con protección contra la vuelta del `size_t` en `processChunkSize`), `Client::route` / `routed`, `Server::response_request()`, y `read_client` con los momentos A y B. Las constantes de `Headers.hpp` se movieron **antes** de los includes del proyecto (había un include circular).
+**Fase 4 TERMINADA, probada y commiteada** (`2cbe6c1`). Resumen de lo que hay (para no rehacerlo):
+- `route(candidates, request)` en `src/Router/Router.cpp` devuelve un `Route`: server (por Host), `path` (URI normalizada), location (prefijo más largo), `status` (400/404/405/301/302…, 0 = seguir), `redirectUrl`, `diskPath`.
+- Orden dentro de `route()`: server → `normalizeUri` (400 si `..` sube por encima de `/`, `%` mal formado o `%00`) → `chooseLocation` (404 si NULL) → método (405, **antes** del return) → return/redirección → `buildDiskPath`.
+- `normalizeUri` imita a NGINX (comprobado): quita `?query`, `%XX` → byte (`%2F` → `/`), junta `//`, quita `.`, resuelve `..` con una pila, **conserva la barra final** (`/a/b/` → `/a/b/`; `/a/b/..` → `/a/`). `urlDecode` y `resolveSegments` son `static` del .cpp.
+- `buildDiskPath` = `root` (sin `/` finales) + `path`; NO quita el prefijo de la location (`root /data/` + `/images/cat.png` → `/data/images/cat.png`).
+- `client_max_body_size` → 413 al instante con Content-Length; `0` = sin límite; el límite se hereda (usar `maxBody == 0`, **no** `hasMaxBody`). Chunked: `parser.setMaxBody()`.
+- `read_client` (`src/Server.cpp`): momento A = cuando `parser.isHeadersProces()` y sin error y `!c.routed` → `route()` una sola vez (`Client::route`, `Client::routed`); si `route.status != 0` → `response_request(c, status, i)` ya, sin leer el body (añade `Location` si hay redirección). Momento B = parser DONE.
+- Ahora mismo, cuando `route.status == 0` la respuesta es un **200 vacío de relleno**: la fase 5 es sustituir eso por servir el contenido de `route.diskPath`.
 
-**Subpaso 6: el esqueleto está preparado y el USUARIO escribe la lógica** de tres funciones de `src/Router/Router.cpp` (ahora tienen rellenos provisionales; ya están conectadas en `route()` y `Route::path` existe):
-- `urlDecode(in, out)`: `%XX` → byte; `false` si el `%` está mal formado → 400.
-- `normalizeUri(uri, out)`: quita la query → urlDecode → junta `//` → quita `.` → resuelve `..` con una pila de segmentos; `false` si sube por encima de `/` → 400. Se llama en `route()` **después** de elegir el server (para que `r.server` nunca sea NULL) y **antes** de `chooseLocation`.
-- `buildDiskPath(location, path)`: `root` + path, sin `//`, sin quitar el prefijo de la location.
-
-Lo que hace NGINX (comprobado con root `/srv/www`, location `/images` con root `/data`): `/images/cat.png` → `/data/images/cat.png`; root `/data/` + `/barra/a.png` → `/data/barra/a.png`; se quita `?x=1`; `//` → `/`; `%20` → espacio; `/images/../secret.txt` → `/srv/www/secret.txt` (location `/`); `/../../etc/passwd` → **400**.
-
----
-
-### Diseño del subpaso 5 (ya implementado, como referencia)
-
-**Qué hace NGINX (comprobado):** responde 413 **en cuanto lee las cabeceras**, si el `Content-Length` supera el límite, sin leer el body. Con los demás errores (404, 405…) también responde sin leer el body. `client_max_body_size 0` = sin límite.
-
-**Problema actual:** el router solo se ejecuta cuando el parser llega a DONE (con el body entero en memoria), y el parser usa la constante global `MAX_BODY_SIZE` (10 MB) en lugar del límite de la location.
-
-**Diseño acordado (rutear entre las cabeceras y el body):**
-1. `RequestParser`: `bool headersDone() const` (flag que se pone en `startBody()`), `void setMaxBody(size_t)` y un miembro `_maxBody` (inicializado a `MAX_BODY_SIZE`) que sustituye a `MAX_BODY_SIZE` en `processChunkSize`.
-2. `Client`: guardar `Route route;` y `bool routed;` (a `false` en el constructor). Ahora `read_client` se llama varias veces por petición. Necesita incluir `Router/Router.hpp`.
-3. `isBodyTooLarge(loc, size)`: `loc.maxBody != 0 && size > loc.maxBody`.
-4. `read_client` en dos momentos:
-   - **A** (después de cada `feed`): si `headersDone()` y `statusCode() == 0` y `!routed` → `route()`, `routed = true`. Si hay `content-length` y `isBodyTooLarge` → 413. Si hay cualquier status de error → responder **ya**. Si no → `parser.setMaxBody(location->maxBody)`.
-   - **B** (parser DONE): comprobación final `isBodyTooLarge(body.size())` (para chunked) y montar la respuesta.
-   - Pendiente para la fase 9: "lingering close" (cerrar con body sin leer puede provocar un RST). No se hace ahora.
-
-**Después: subpaso 6, `buildDiskPath`** = `location.root` + URI sin la query → `r.diskPath`. Es el caso típico de NGINX con `root`, que **no** quita el prefijo de la location (`root /var/www` + `/images/a.png` → `/var/www/images/a.png`). Cuidado con las barras dobles. Comprobar con NGINX. Imprimirlo en el debug → **fase 4 terminada** ("server X, location Y, ruta Z").
+**Siguiente paso (fase 5, subpaso 1):** tabla de MIME types por extensión y función `getMimeType(path)` (probablemente en `Utils`), con valor por defecto `application/octet-stream` como NGINX. Después: GET de fichero (`stat`/`open`/`read`), directorios (index/autoindex), páginas de error. Comprobar siempre contra NGINX (cabecera `Content-Type`, 404 vs 403, redirección `/dir` → `/dir/` con 301, etc.).
 
 ---
 
 ## 6. Hoja de ruta restante
 
-**Fase 4 — Routing** *(en curso)*
+**Fase 4 — Routing** ✅ *(terminada)*
 - [x] 1 server por Host · [x] 2 location por prefijo · [x] 3 método → 405 · [x] 4 return → 301/302
 - [x] 5 client_max_body_size → 413
-- [ ] 6b urlDecode + normalizeUri (seguridad: path traversal → 400) — el usuario escribe la lógica
-- [ ] 6a buildDiskPath root + path — el usuario escribe la lógica
-- [ ] quitar o condicionar el `std::cerr` de debug al terminar
+- [x] 6b urlDecode + normalizeUri (path traversal → 400) · [x] 6a buildDiskPath · [x] debug quitado
 
 **Fase 5 — Respuestas y GET estático**
 - [ ] `Content-Type` por extensión (tabla de MIME types)

@@ -1,4 +1,6 @@
 #include "../../inc/Utils/Utils.hpp"
+#include <sys/stat.h>
+#include <cerrno>
 # include "../../inc/Headers.hpp"
 
 // estoy modificando la original igual haga falta cambiarlo
@@ -25,4 +27,65 @@ std::string	to_string_size(size_t n)
 	std::ostringstream ss;
 	ss << n;
 	return ss.str();
+}
+
+static std::map<std::string, std::string> initMimeTypes()
+{
+    std::map<std::string, std::string> m;
+    m["html"] = "text/html";
+    m["htm"]  = "text/html";
+    m["css"]  = "text/css";
+    m["js"]   = "application/javascript";
+    m["txt"]  = "text/plain";
+    m["xml"]  = "text/xml";
+    m["json"] = "application/json";
+    m["png"]  = "image/png";
+    m["jpg"]  = "image/jpeg";
+    m["jpeg"] = "image/jpeg";
+    m["gif"]  = "image/gif";
+    m["svg"]  = "image/svg+xml";
+    m["ico"]  = "image/x-icon";
+    m["webp"] = "image/webp";
+    m["pdf"]  = "application/pdf";
+    m["mp4"]  = "video/mp4";
+    m["mp3"]  = "audio/mpeg";
+    m["zip"]  = "application/zip";
+    return m;
+}
+
+std::string	getMimeType(const std::string& path)
+{
+	static std::map<std::string, std::string> mime_types = initMimeTypes();
+	size_t dot = path.rfind('.');
+	size_t slash = path.rfind('/');
+
+	if (dot == std::string::npos || (slash != std::string::npos && dot < slash))
+		return "application/octet-stream";
+	std::string ext = to_lower(path.substr(dot + 1)); 
+
+	std::map<std::string, std::string>::const_iterator it = mime_types.find(ext);
+	if (it != mime_types.end())
+		return (it->second);
+
+	return "application/octet-stream";
+}
+
+PathType	getPathType(const std::string& path)
+{
+	struct stat st;
+
+	if (stat(path.c_str(), &st) < 0)
+	{
+		// stat falló: errno nos dice por qué (aquí SÍ se puede mirar, la prohibición es solo para read/write/recv/send)
+		if (errno == ENOENT || errno == ENOTDIR)
+			return PATH_NOT_FOUND;
+		if (errno == EACCES)
+			return PATH_FORBIDDEN;
+		return PATH_ERROR;
+	}
+	if (S_ISREG(st.st_mode))
+		return PATH_FILE;
+	if (S_ISDIR(st.st_mode))
+		return PATH_DIR;
+	return PATH_OTHER;
 }
