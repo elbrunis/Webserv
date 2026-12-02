@@ -21,6 +21,8 @@ class	Server
 		int		setupSocket(int port);
 		bool	isListener(int fd) const;
 		void	response_request(Client& c, int code, int i);
+		bool	handle_headers(Client& c, int i);
+		void	handle_request_done(Client& c, int i);
 
 };
 
