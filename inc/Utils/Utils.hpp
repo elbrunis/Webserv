@@ -27,4 +27,6 @@ enum PathType
 // stat() sobre la ruta y lo traduce a un PathType. No lee el fichero.
 PathType	getPathType(const std::string& path);
 
+int	read_file(std::string& response, const char *diskPath);
+
 #endif

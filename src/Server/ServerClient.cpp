@@ -2,11 +2,47 @@
 #include "Server.hpp"
 #include "Client.hpp"
 #include "Router/Router.hpp"
+#include "Utils/Utils.hpp"
 #include <cstdlib>
+
+int	Server::prepare_response(Client& c, int code)
+{
+	if (code != 200 || c.parser.getRequest().method != "GET")
+		return (0); // aqui tengo q ver bien q devolver para devolver las paginas de error y todo
+	PathType	type = getPathType(c.route.diskPath);
+	switch (type)
+	{
+		case PATH_FILE: // solo funciona la funcion en este caso 
+			break;
+		case PATH_NOT_FOUND:
+		case PATH_OTHER:
+		case PATH_DIR:
+			return (404); //provisional 
+		case PATH_FORBIDDEN:
+			return (403);
+		case PATH_ERROR:
+
+		default:
+			return (500);
+	}
+	std::string response;
+	int status = read_file(response, c.route.diskPath.c_str());
+	if (status != 0)
+		return (status);
+	c.response.addToBody(response);
+
+	std::string file_type = getMimeType(c.route.diskPath);
+	c.response.setHeader("Content-Type", file_type);
+	return (0);
+}
 
 void	Server::response_request(Client& c, int code, int i)
 {
-	c.response.setCode(code);
+	int status = prepare_response(c, code);
+	if (status != 0)
+		c.response.setCode(status);
+	else
+		c.response.setCode(code);
 	c.response.setHeader("Connection", "close");
 	c.writebuffer = c.response.toStr();
 	c.bitesent = 0;

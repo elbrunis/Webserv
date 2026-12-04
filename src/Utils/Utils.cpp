@@ -89,3 +89,29 @@ PathType	getPathType(const std::string& path)
 		return PATH_DIR;
 	return PATH_OTHER;
 }
+
+int read_file(std::string& response, const char *diskPath)
+{
+	int fd = open(diskPath, O_RDONLY);
+	if (fd < 0)
+	{
+		if (errno == EACCES)
+			return (403);
+		return (500);
+	}
+
+	char buf[4096];
+	ssize_t result;
+
+	while ((result = read(fd, buf, sizeof(buf))) > 0)
+	{
+		response.append(buf, static_cast<size_t>(result));
+	}
+
+	close(fd);
+
+	if (result < 0)
+		return (500);
+
+	return (0);
+}
