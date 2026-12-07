@@ -36,6 +36,16 @@ bool					isMethodAllowed(const LocationConfig& location, const std::string& meth
 // Subpaso 5: ¿supera el body el client_max_body_size de la location? (si sí -> 413)
 bool					isBodyTooLarge(const LocationConfig& location, size_t bodySize);
 
+// Auxiliar de normalizeUri: valor de un dígito hexadecimal (0-15); -1 si no lo es.
+int						hexVal(char c);
+
+// Auxiliar de normalizeUri: convierte los %XX en su byte. false si está mal formado o es %00.
+bool					urlDecode(const std::string& in, std::string& out);
+
+// Auxiliar de normalizeUri: parte la ruta en segmentos, quita "." y resuelve "..".
+// false si un ".." intenta subir por encima de "/".
+bool					resolveSegments(const std::string& path, std::vector<std::string>& stack);
+
 // Subpaso 6b: normaliza la URI como NGINX, ANTES de elegir la location:
 //   quita la query (?...) -> urlDecode -> junta "//" -> quita los "." -> resuelve los ".."
 //   "/images/../a%20b.png?x=1" -> "/a b.png"
