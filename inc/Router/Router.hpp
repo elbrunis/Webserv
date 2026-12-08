@@ -4,6 +4,7 @@
 # include "../Headers.hpp"
 # include "../Config/ConfigStructs.hpp"
 # include "../Http/HttpRequest.hpp"
+# include "../Utils/Utils.hpp"
 
 // Resultado del routing: qué server y qué location atienden la petición,
 // y qué hay que hacer con ella. No toca ficheros (eso es la fase 5).
@@ -13,10 +14,11 @@ struct Route
 	const LocationConfig*	location;	// location elegida (NULL si ninguna encaja)
 	int						status;		// 0 = seguir; si no, código a devolver (405, 413, 301, 302, 404...)
 	std::string				redirectUrl;// para 301/302: valor de la cabecera Location
+	PathType				type; 		//nueva
 	std::string				path;		// URI normalizada, sin query: "/images/../a%20b.png?x=1" -> "/a b.png"
 	std::string				diskPath;	// root + path: ruta real en disco
 
-	Route() : server(NULL), location(NULL), status(0) {}
+	Route() : server(NULL), location(NULL), status(0), type(PATH_NOT_FOUND) {}
 };
 
 // Subpaso 1: elegir server por la cabecera Host (sin :puerto, sin mayúsculas).

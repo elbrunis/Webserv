@@ -40,6 +40,7 @@ El autor es el usuario (login `elbrunis`). Lo está **aprendiendo**: lo tiene qu
   ```
 - **Pruebas de webserv:** usa configs copiadas con **puertos altos (18080, 19000)** y mata solo tu propio proceso (`./webserv conf & P=$!; ...; kill $P`). **Nunca `pkill webserv`** ni uses el 8080: puede que el usuario tenga su servidor ahí.
 - No hagas commits si no te lo pide.
+- **Limpieza tras compilar/probar:** siempre que termines de compilar o de probar algo, ejecuta `make clean` (borra `obj/` y deja el ejecutable `webserv`). Nunca `fclean`.
 
 ---
 
