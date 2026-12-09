@@ -85,10 +85,21 @@ Route	route(const std::vector<ServerConfig>& candidates, const HTTPRequest& requ
 		r.redirectUrl = r.location->redirectUrl;
 		return (r);
 	}
-
-	// (5. el tamaño del body lo comprueba el Server: necesita el Content-Length / el body real)
-
+	
 	// 6a. ruta en disco
 	r.diskPath = buildDiskPath(*r.location, r.path);
+
+	// de momento no maneja el metodo 
+	// podriamos mejorarlo añadiendo q maneje path error o otros errores
+
+	/*	HAY 3 ERRORES Q HAY Q CORREJIR 1no recortar la queri 2 mandar descidufucadi sin los caracteres especiales
+		3 mandar ruta relativa en vez de absoluta */
+	if (urlRedirection(r.diskPath, r.path))
+	{
+		r.status = 301;
+		r.redirectUrl = r.path + '/';
+	}
+
+
 	return (r);
 }

@@ -139,3 +139,11 @@ std::string	buildDiskPath(const LocationConfig& location, const std::string& pat
 		root.erase(root.size() - 1);
 	return (root + path);
 }
+
+bool	urlRedirection(const std::string& diskPath, const std::string& path)
+{
+	PathType type = getPathType(diskPath);
+	size_t n = path.size();
+	return (type == PATH_DIR && path[n - 1] != '/');
+}
+

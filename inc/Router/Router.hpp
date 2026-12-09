@@ -14,11 +14,11 @@ struct Route
 	const LocationConfig*	location;	// location elegida (NULL si ninguna encaja)
 	int						status;		// 0 = seguir; si no, código a devolver (405, 413, 301, 302, 404...)
 	std::string				redirectUrl;// para 301/302: valor de la cabecera Location
-	PathType				type; 		//nueva
+	
 	std::string				path;		// URI normalizada, sin query: "/images/../a%20b.png?x=1" -> "/a b.png"
 	std::string				diskPath;	// root + path: ruta real en disco
 
-	Route() : server(NULL), location(NULL), status(0), type(PATH_NOT_FOUND) {}
+	Route() : server(NULL), location(NULL), status(0) {}
 };
 
 // Subpaso 1: elegir server por la cabecera Host (sin :puerto, sin mayúsculas).
@@ -58,6 +58,10 @@ bool					normalizeUri(const std::string& uri, std::string& out);
 // Como "root" de NGINX: NO quita el prefijo de la location. Sin "//" si root acaba en '/'.
 //   root "/data" + "/images/cat.png" -> "/data/images/cat.png"
 std::string				buildDiskPath(const LocationConfig& location, const std::string& path);
+
+// Subpaso 4: aplica el return/redirección de la location sobre el Route.
+bool					urlRedirection(const std::string& diskPath, const std::string& path);
+
 
 // Junta todos los subpasos en orden y rellena un Route.
 // (El subpaso 4, return/redirección, se aplica aquí dentro con location->redirectCode).
