@@ -18,7 +18,9 @@ struct Route
 	std::string				path;		// URI normalizada, sin query: "/images/../a%20b.png?x=1" -> "/a b.png"
 	std::string				diskPath;	// root + path: ruta real en disco
 
-	Route() : server(NULL), location(NULL), status(0) {}
+	PathType				type;		// tipo de lo que hay en diskPath (lo rellenará getPathType)
+
+	Route() : server(NULL), location(NULL), status(0), type(PATH_NOT_FOUND) {}
 };
 
 // Subpaso 1: elegir server por la cabecera Host (sin :puerto, sin mayúsculas).
@@ -60,7 +62,9 @@ bool					normalizeUri(const std::string& uri, std::string& out);
 std::string				buildDiskPath(const LocationConfig& location, const std::string& path);
 
 // Subpaso 4: aplica el return/redirección de la location sobre el Route.
-bool					urlRedirection(const std::string& diskPath, const std::string& path);
+bool					urlRedirection(const std::string& diskPath, const std::string& path, PathType& type);
+
+int						handleDir(const LocationConfig& location, std::string& diskPath);
 
 
 // Junta todos los subpasos en orden y rellena un Route.

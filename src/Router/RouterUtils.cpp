@@ -140,10 +140,21 @@ std::string	buildDiskPath(const LocationConfig& location, const std::string& pat
 	return (root + path);
 }
 
-bool	urlRedirection(const std::string& diskPath, const std::string& path)
+bool	urlRedirection(const std::string& diskPath, const std::string& path, PathType& type)
 {
-	PathType type = getPathType(diskPath);
+	type = getPathType(diskPath);
 	size_t n = path.size();
 	return (type == PATH_DIR && path[n - 1] != '/');
 }
 
+
+int	handleDir(const LocationConfig& location, std::string& diskPath)
+{
+	if (location.autoindex)
+		return (404); // provisional, aqui el manejo de auto index
+	else if (location.index.empty())
+		return (403); 
+	else
+		diskPath += location.index;
+	return (0);
+}

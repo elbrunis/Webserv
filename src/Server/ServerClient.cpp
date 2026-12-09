@@ -5,6 +5,7 @@
 #include "Utils/Utils.hpp"
 #include <cstdlib>
 
+// hay q pulir esta funcion
 int	Server::prepare_response(Client& c, int code)
 {
 	if (code != 200 || c.parser.getRequest().method != "GET")
