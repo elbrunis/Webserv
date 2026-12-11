@@ -29,16 +29,16 @@ const ServerConfig&	chooseServer(const std::vector<ServerConfig>& candidates,
 /* ************************************************************************** */
 const LocationConfig*	chooseLocation(const std::vector<LocationConfig>& locations, const std::string& uri)
 {
-	const LocationConfig *beast = NULL;
+	const LocationConfig *best  = NULL;
 
 	for (size_t i = 0; i < locations.size(); i++)
 	{
 		if (uri.compare(0, locations[i].path.size(), locations[i].path) != 0)
 			continue;
-		if (beast == NULL || beast->path.size() < locations[i].path.size())
-			beast = &locations[i];
+		if (best == NULL || best->path.size() < locations[i].path.size())
+			best = &locations[i];
 	}
-	return (beast);
+	return (best);
 }
 
 /* ************************************************************************** */
@@ -89,19 +89,21 @@ Route	route(const std::vector<ServerConfig>& candidates, const HTTPRequest& requ
 	// 6a. ruta en disco
 	r.diskPath = buildDiskPath(*r.location, r.path);
 
-	// de momento no maneja el metodo 
-	// podriamos mejorarlo añadiendo q maneje path error o otros errores
-	/*	HAY 3 ERRORES Q HAY Q CORREJIR 1no recortar la queri 2 mandar descidufucadi sin los caracteres especiales
-		3 mandar ruta relativa en vez de absoluta */
 	if (urlRedirection(r.diskPath, r.path, r.type))
 	{
 		r.status = 301;
-		r.redirectUrl = r.path + '/';
+		r.redirectUrl = urlEncode(r.path) + "/";	// r.path viene decodificada: hay que volver a codificar
+
+		size_t q = request.uri.find('?');			// la query original, tal como la mandó el cliente
+		if (q != std::string::npos)
+			r.redirectUrl += request.uri.substr(q);
+
+		if (host != request.headers.end())			// URL absoluta como NGINX (Host ya trae el puerto)
+			r.redirectUrl = "http://" + host->second + r.redirectUrl;
 		return (r);
 	}
-	// en proceso
 	if (r.type == PATH_DIR)
-		r.status = handleDir(*r.location, r.diskPath);
+		r.indexDiskPath = r.diskPath + r.location->index; 
 
 	return (r);
 }

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mini Web</title>
+    <link rel="stylesheet" href="/test/estilo.css">
+</head>
+<body>
+    <nav>
+        <a href="/test/">Mini Web</a>
+        <a href="/test/archivos/">Archivos</a>
+        <a href="/test/sobre.html">Sobre</a>
+        <a href="/">Inicio</a>
+    </nav>
+    <main>
+        <h1>Banco de pruebas del autoindex</h1>
+        <p>Una mini web para comprobar que Webserv lista bien las carpetas.</p>
+
+        <h2>Carpetas con autoindex</h2>
+        <div class="rejilla">
+            <a class="tarjeta" href="/test/archivos/"><strong>Archivos</strong><span>Listado principal: carpetas y ficheros.</span></a>
+            <a class="tarjeta" href="/test/archivos/documentos/"><strong>Documentos</strong><span>Texto, JSON, CSV y una subcarpeta.</span></a>
+            <a class="tarjeta" href="/test/archivos/imagenes/"><strong>Imágenes</strong><span>PNG y SVG.</span></a>
+            <a class="tarjeta" href="/test/archivos/codigo/"><strong>Código</strong><span>JS, CSS, XML y Python.</span></a>
+            <a class="tarjeta" href="/test/archivos/vacia/"><strong>Vacía</strong><span>Solo debe salir ../</span></a>
+        </div>
+
+        <h2>Otros casos</h2>
+        <div class="rejilla">
+            <a class="tarjeta" href="/test/archivos/proyecto/"><strong>Carpeta con index</strong><span>Debe salir su página, no el listado.</span></a>
+            <a class="tarjeta" href="/test/archivos"><strong>Sin barra final</strong><span>Debe redirigir con un 301.</span></a>
+            <a class="tarjeta" href="/test/archivos/no-existe"><strong>No existe</strong><span>Debe dar un 404.</span></a>
+        </div>
+    </main>
+    <footer>Servido por Webserv</footer>
+</body>
+</html>

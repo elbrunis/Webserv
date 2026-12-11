@@ -20,6 +20,8 @@ struct Route
 
 	PathType				type;		// tipo de lo que hay en diskPath (lo rellenará getPathType)
 
+	std::string				indexDiskPath;		// fichero index elegido para un directorio
+
 	Route() : server(NULL), location(NULL), status(0), type(PATH_NOT_FOUND) {}
 };
 

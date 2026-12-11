@@ -29,4 +29,10 @@ PathType	getPathType(const std::string& path);
 
 int	read_file(std::string& response, const char *diskPath);
 
+// Para los href: todo lo que no sea letra, número o "-._~/" pasa a %XX.
+std::string	urlEncode(const std::string& s);
+
+// Para el texto visible de un HTML: < > & " pasan a entidades.
+std::string	htmlEscape(const std::string& s);
+
 #endif

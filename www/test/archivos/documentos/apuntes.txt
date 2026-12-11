@@ -1,0 +1,5 @@
+Apuntes de HTTP
+- GET pide un recurso
+- 301 redirige
+- 403 prohibido
+- 404 no existe

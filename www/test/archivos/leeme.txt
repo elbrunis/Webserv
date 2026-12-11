@@ -1,0 +1,2 @@
+Pruebas del autoindex.
+Si lees esto, el GET de un fichero de texto funciona.

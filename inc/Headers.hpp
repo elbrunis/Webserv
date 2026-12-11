@@ -18,6 +18,8 @@
 # include <sstream>
 # include <algorithm>
 # include <cctype>
+# include <dirent.h>
+# include <sys/stat.h>
 
 // Constantes ANTES de los includes del proyecto: los .hpp de Http/ las usan
 // y, por los includes circulares, se leen antes que el final de este fichero.

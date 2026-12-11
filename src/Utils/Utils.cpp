@@ -115,3 +115,38 @@ int read_file(std::string& response, const char *diskPath)
 
 	return (0);
 }
+
+std::string	urlEncode(const std::string& s)
+{
+	const char*	hex = "0123456789ABCDEF";
+	std::string	out;
+
+	for (size_t i = 0; i < s.size(); i++)
+	{
+		unsigned char c = static_cast<unsigned char>(s[i]);	// sin unsigned, la "ñ" sería negativa
+		if (std::isalnum(c) || c == '-' || c == '.' || c == '_' || c == '~' || c == '/')
+			out += s[i];
+		else
+		{
+			out += '%';
+			out += hex[c / 16];
+			out += hex[c % 16];
+		}
+	}
+	return out;
+}
+
+std::string	htmlEscape(const std::string& s)
+{
+	std::string	out;
+
+	for (size_t i = 0; i < s.size(); i++)
+	{
+		if (s[i] == '<')		out += "&lt;";
+		else if (s[i] == '>')	out += "&gt;";
+		else if (s[i] == '&')	out += "&amp;";
+		else if (s[i] == '"')	out += "&quot;";
+		else					out += s[i];
+	}
+	return out;
+}

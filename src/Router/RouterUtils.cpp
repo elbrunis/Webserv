@@ -147,14 +147,3 @@ bool	urlRedirection(const std::string& diskPath, const std::string& path, PathTy
 	return (type == PATH_DIR && path[n - 1] != '/');
 }
 
-
-int	handleDir(const LocationConfig& location, std::string& diskPath)
-{
-	if (location.autoindex)
-		return (404); // provisional, aqui el manejo de auto index
-	else if (location.index.empty())
-		return (403); 
-	else
-		diskPath += location.index;
-	return (0);
-}
