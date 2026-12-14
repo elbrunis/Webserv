@@ -12,6 +12,7 @@ class HTTPResponse
 		void		addToBody(const std::string& body){_body += body;}
 		void		setCode(int code){_code = code;}
 		std::string	toStr();
+		void		setDefaultPage();	// body HTML según _code (errores y redirecciones)
 
 	private:
 		int									_code;

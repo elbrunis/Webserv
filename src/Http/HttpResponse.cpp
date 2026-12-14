@@ -15,6 +15,16 @@ std::string	HTTPResponse::toStr()
 	return str.str();
 }
 
+void		HTTPResponse::setDefaultPage()
+{
+	std::string	title = to_string_size(_code) + " " + reason(_code);
+
+	_body = "<html>\r\n<head><title>" + title + "</title></head>\r\n"
+		"<body>\r\n<center><h1>" + title + "</h1></center>\r\n"
+		"<hr><center>webserv</center>\r\n</body>\r\n</html>\r\n";
+	_headers["Content-Type"] = "text/html";
+}
+
 // en la respuesta el valor lo decidimos nosotros: reemplaza, no concatena
 void		HTTPResponse::setHeader(const std::string& n, const std::string& v)
 {

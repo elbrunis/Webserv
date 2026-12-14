@@ -107,10 +107,11 @@ int	Server::prepare_response(Client& c, int code)
 void	Server::response_request(Client& c, int code, int i)
 {
 	int status = prepare_response(c, code);
-	if (status != 0)
-		c.response.setCode(status);
-	else
-		c.response.setCode(code);
+	int final_code = (status != 0) ? status : code;
+
+	c.response.setCode(final_code);		// antes que la página: se construye a partir del código
+	if (final_code >= 300)
+		c.response.setDefaultPage();
 	c.response.setHeader("Connection", "close");
 	c.writebuffer = c.response.toStr();
 	c.bitesent = 0;
