@@ -58,10 +58,10 @@ bool					resolveSegments(const std::string& path, std::vector<std::string>& stac
 // Devuelve false si un ".." intenta subir por encima de "/" (path traversal) -> 400.
 bool					normalizeUri(const std::string& uri, std::string& out);
 
-// Subpaso 6a: ruta en disco = root de la location + path (YA normalizado, sin query).
+// Subpaso 6a: ruta en disco = root (de la location o del server) + path (YA normalizado, sin query).
 // Como "root" de NGINX: NO quita el prefijo de la location. Sin "//" si root acaba en '/'.
 //   root "/data" + "/images/cat.png" -> "/data/images/cat.png"
-std::string				buildDiskPath(const LocationConfig& location, const std::string& path);
+std::string				buildDiskPath(std::string root, const std::string& path);
 
 // Subpaso 4: aplica el return/redirección de la location sobre el Route.
 bool					urlRedirection(const std::string& diskPath, const std::string& path, PathType& type);

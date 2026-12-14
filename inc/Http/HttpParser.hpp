@@ -2,6 +2,7 @@
 # define HTTPPARSER_HPP
 
 #include <string>
+#include "../Headers.hpp"
 #include "HttpRequest.hpp"
 #include "HttpResponse.hpp"
 

@@ -129,10 +129,8 @@ bool	normalizeUri(const std::string& uri, std::string& out)
 /* ************************************************************************** */
 /*  Subpaso 6a: ruta en disco                                                 */
 /* ************************************************************************** */
-std::string	buildDiskPath(const LocationConfig& location, const std::string& path)
+std::string	buildDiskPath(std::string root, const std::string& path)
 {
-	std::string	root = location.root;
-
 	// "root /data/" + "/a.png" no puede dar "/data//a.png": quitamos las '/' finales del root
 	// (path ya empieza por '/'). El prefijo de la location NO se quita, como en NGINX.
 	while (!root.empty() && root[root.size() - 1] == '/')

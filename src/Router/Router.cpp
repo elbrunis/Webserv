@@ -87,7 +87,7 @@ Route	route(const std::vector<ServerConfig>& candidates, const HTTPRequest& requ
 	}
 	
 	// 6a. ruta en disco
-	r.diskPath = buildDiskPath(*r.location, r.path);
+	r.diskPath = buildDiskPath(r.location->root, r.path);
 
 	if (urlRedirection(r.diskPath, r.path, r.type))
 	{

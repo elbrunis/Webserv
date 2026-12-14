@@ -111,7 +111,11 @@ void	Server::response_request(Client& c, int code, int i)
 
 	c.response.setCode(final_code);		// antes que la página: se construye a partir del código
 	if (final_code >= 300)
-		c.response.setDefaultPage();
+	{
+		if (!c.route.server)
+			c.route.server = &chooseServer(this->listeners[c.listenFd], "");
+		c.response.setErrorPage(*c.route.server);
+	}	
 	c.response.setHeader("Connection", "close");
 	c.writebuffer = c.response.toStr();
 	c.bitesent = 0;

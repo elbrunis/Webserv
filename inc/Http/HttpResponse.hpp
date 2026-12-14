@@ -3,6 +3,7 @@
 
 
 #include "../Headers.hpp"
+#include "../Config/ConfigStructs.hpp"
 
 class HTTPResponse
 {
@@ -12,13 +13,13 @@ class HTTPResponse
 		void		addToBody(const std::string& body){_body += body;}
 		void		setCode(int code){_code = code;}
 		std::string	toStr();
-		void		setDefaultPage();	// body HTML según _code (errores y redirecciones)
-
+		void		setErrorPage(const ServerConfig& server);
 	private:
 		int									_code;
 		std::map<std::string, std::string>	_headers;
 		std::string 						_body;
-		static const char* reason(int c)
+		void				setDefaultPage();
+		static const char*	reason(int c)
 		{
 			switch (c)
 			{
