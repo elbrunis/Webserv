@@ -9,6 +9,7 @@ std::string	HTTPResponse::toStr()
 
 	// siempre se calcula a partir del body real, así nunca se desincroniza
 	_headers["Content-Length"] = to_string_size(_body.size());
+	_headers["Server"] = "webserv";
 	for (std::map<std::string, std::string>::const_iterator it = _headers.begin(); it != _headers.end(); ++it)
 		str << it->first << ": " << it->second << "\r\n";
 	str << "\r\n";
