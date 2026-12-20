@@ -4,6 +4,6 @@
 # include "Client.hpp"
 
 // Devuelve 0 si ha ido bien, o el código de error.
-int	set_post_response(Client& c);
+int	handle_post(Client& c);
 
 #endif

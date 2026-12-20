@@ -62,7 +62,7 @@ static int set_autoindex(Client& c)
 	return (0);
 }
 
-int	set_response_body(Client& c, PathType type)
+static int	set_response_body(Client& c, PathType type)
 {
 	if (type == PATH_FILE)
 		return (set_response_file(c, c.route.diskPath));
@@ -71,4 +71,25 @@ int	set_response_body(Client& c, PathType type)
 	if (!c.route.location->autoindex)
 		return (403);
 	return (set_autoindex(c));
+}
+
+int handle_get(Client& c)
+{
+	PathType	type = getPathType(c.route.diskPath);
+	switch (type)
+	{
+		case PATH_FILE:
+			return (set_response_body(c, PATH_FILE));
+		case PATH_DIR:
+			return (set_response_body(c, PATH_DIR));
+		case PATH_NOT_FOUND:
+		case PATH_OTHER:
+			return (404);
+		case PATH_FORBIDDEN:
+			return (403);
+		case PATH_ERROR:
+
+		default:
+			return (500);
+	}
 }

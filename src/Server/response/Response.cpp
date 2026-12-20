@@ -3,34 +3,8 @@
 #include "Client.hpp"
 #include "Router/Router.hpp"
 #include "Server/response/Get.hpp"
+#include "Server/response/Post.hpp"
 #include "Utils/Utils.hpp"
-
-
-int get(Client& c)
-{
-	PathType	type = getPathType(c.route.diskPath);
-	switch (type)
-	{
-		case PATH_FILE:
-			return (set_response_body(c, PATH_FILE));
-		case PATH_DIR:
-			return (set_response_body(c, PATH_DIR));
-		case PATH_NOT_FOUND:
-		case PATH_OTHER:
-			return (404);
-		case PATH_FORBIDDEN:
-			return (403);
-		case PATH_ERROR:
-
-		default:
-			return (500);
-	}
-}
-int post(Client& c)
-{
-	(void)c;	// quítalo cuando uses c (evita el error de parámetro sin usar)
-	return (0);
-}
 
 
 int	Server::prepare_response(Client& c, int code)
@@ -40,9 +14,9 @@ int	Server::prepare_response(Client& c, int code)
 	const std::string& method = c.parser.getRequest().method;
 
 	if (method == "GET")
-		return (get(c));
+		return (handle_get(c));
 	if (method == "POST")
-		return (post(c));
+		return (handle_post(c));
 	return (500);
 }
 
