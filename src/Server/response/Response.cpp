@@ -46,30 +46,6 @@ int	Server::prepare_response(Client& c, int code)
 	return (500);
 }
 
-
-// int	Server::prepare_response(Client& c, int code)
-// {
-// 	if (code != 200 || c.parser.getRequest().method != "GET")
-// 		return (0); // aqui tengo q ver bien q devolver para devolver las paginas de error y todo
-// 	PathType	type = getPathType(c.route.diskPath);
-// 	switch (type)
-// 	{
-// 		case PATH_FILE:
-// 			return (set_response_body(c, PATH_FILE));
-// 		case PATH_DIR:
-// 			return (set_response_body(c, PATH_DIR));
-// 		case PATH_NOT_FOUND:
-// 		case PATH_OTHER:
-// 			return (404);
-// 		case PATH_FORBIDDEN:
-// 			return (403);
-// 		case PATH_ERROR:
-
-// 		default:
-// 			return (500);
-// 	}
-// }
-
 void	Server::response_request(Client& c, int code, int i)
 {
 	int status = prepare_response(c, code);
