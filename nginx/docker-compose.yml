@@ -1,0 +1,10 @@
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: mi-nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - /home/runo/42madrid/Webserv/nginx/config:/etc/nginx/conf.d:ro
+      - /home/runo/42madrid/Webserv/www:/usr/share/nginx/www:ro
+    restart: unless-stopped

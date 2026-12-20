@@ -1,7 +1,6 @@
 #include "Headers.hpp"
-#include "Server.hpp"
 #include "Client.hpp"
-#include "Router/Router.hpp"
+#include "Server/response/Get.hpp"
 #include "Utils/Utils.hpp"
 
 static int	set_response_file(Client& c, const std::string& diskPath)
@@ -15,12 +14,6 @@ static int	set_response_file(Client& c, const std::string& diskPath)
 	std::string file_type = getMimeType(diskPath);
 	c.response.setHeader("Content-Type", file_type); // verificar esto en el caso de ser index ya q diskpath sera carpeta no archivo
 	return (0);
-}
-static bool is_dir(const std::string& diskPath, const std::string& name)
-{
-	std::string path = diskPath + name;
-	struct stat st;
-	return (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode));
 }
 
 static std::string	write_head(const std::string& path)
@@ -69,7 +62,7 @@ static int set_autoindex(Client& c)
 	return (0);
 }
 
-static int	set_response_body(Client& c, PathType type)
+int	set_response_body(Client& c, PathType type)
 {
 	if (type == PATH_FILE)
 		return (set_response_file(c, c.route.diskPath));
@@ -78,47 +71,4 @@ static int	set_response_body(Client& c, PathType type)
 	if (!c.route.location->autoindex)
 		return (403);
 	return (set_autoindex(c));
-}
-
-int	Server::prepare_response(Client& c, int code)
-{
-	if (code != 200 || c.parser.getRequest().method != "GET")
-		return (0); // aqui tengo q ver bien q devolver para devolver las paginas de error y todo
-	PathType	type = getPathType(c.route.diskPath);
-	switch (type)
-	{
-		case PATH_FILE:
-			return (set_response_body(c, PATH_FILE));
-		case PATH_DIR:
-			return (set_response_body(c, PATH_DIR));
-		case PATH_NOT_FOUND:
-		case PATH_OTHER:
-			return (404);
-		case PATH_FORBIDDEN:
-			return (403);
-		case PATH_ERROR:
-
-		default:
-			return (500);
-	}
-	return (0);
-}
-
-void	Server::response_request(Client& c, int code, int i)
-{
-	int status = prepare_response(c, code);
-	int final_code = (status != 0) ? status : code;
-
-	c.response.setCode(final_code);		// antes que la página: se construye a partir del código
-	if (final_code >= 300)
-	{
-		if (!c.route.server)
-			c.route.server = &chooseServer(this->listeners[c.listenFd], "");
-		c.response.setErrorPage(*c.route.server);
-	}	
-	c.response.setHeader("Connection", "close");
-	c.writebuffer = c.response.toStr();
-	c.bitesent = 0;
-	c.headersComplete = true;
-	fds[i].events = POLLOUT;	
 }

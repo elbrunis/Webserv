@@ -90,6 +90,13 @@ PathType	getPathType(const std::string& path)
 	return PATH_OTHER;
 }
 
+bool	is_dir(const std::string& diskPath, const std::string& name)
+{
+	std::string path = diskPath + name;
+	struct stat st;
+	return (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode));
+}
+
 int read_file(std::string& response, const char *diskPath)
 {
 	int fd = open(diskPath, O_RDONLY);
